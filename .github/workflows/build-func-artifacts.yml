@@ -1,0 +1,74 @@
+name: Build func CLI artifacts
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Branch, tag or SHA of openshift/functions to build"
+        required: false
+        default: "main"
+
+permissions:
+  contents: write
+
+env:
+  RELEASE_TAG: ci
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout this repository
+        uses: actions/checkout@v4
+
+      - name: Checkout openshift/functions
+        uses: actions/checkout@v4
+        with:
+          repository: openshift/functions
+          ref: ${{ inputs.ref || 'main' }}
+          path: functions
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build artifacts image
+        working-directory: functions
+        run: |
+          docker build \
+            --file Dockerfile.func-cli-artifacts.rhel9.ci \
+            --tag func-cli-artifacts:ci \
+            .
+
+      - name: Extract artifacts
+        run: |
+          container_id=$(docker create func-cli-artifacts:ci)
+          trap 'docker rm -f "$container_id"' EXIT
+          mkdir -p artifacts
+          docker cp "${container_id}:/usr/share/func/." artifacts/
+          find artifacts -type f | sort
+
+      - name: Delete existing ci release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          release_id=$(gh api \
+            --method GET \
+            -H "Accept: application/vnd.github+json" \
+            "repos/${{ github.repository }}/releases/tags/${RELEASE_TAG}" \
+            --jq '.id' 2>/dev/null || true)
+          if [ -n "$release_id" ]; then
+            echo "Deleting existing release $release_id and tag"
+            gh api --method DELETE "repos/${{ github.repository }}/releases/$release_id"
+            git push "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" ":refs/tags/${RELEASE_TAG}" || true
+          fi
+
+      - name: Create ci release and upload artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          commit_sha=$(git -C functions rev-parse HEAD)
+          gh release create "${RELEASE_TAG}" \
+            --title "func CLI artifacts (CI)" \
+            --notes "Automated build of [openshift/functions](https://github.com/openshift/functions) at \`${commit_sha}\` (ref: \`${{ inputs.ref || 'main' }}\`)." \
+            --target "$GITHUB_SHA" \
+            artifacts/**
