@@ -33,7 +33,7 @@ jobs:
     steps:
       - name: Checkout this repository
         if: matrix.publish
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Pull artifacts image
         if: matrix.publish
