@@ -13,6 +13,9 @@ on:
         type: boolean
         required: false
         default: false
+  schedule:
+    # Nightly refresh at 02:00 UTC
+    - cron: "0 2 * * *"
 
 permissions:
   contents: write
@@ -25,10 +28,10 @@ jobs:
         include:
           - channel: ci
             image: quay.io/redhat-user-workloads/ocp-serverless-tenant/functions-func-cli-artifacts-ci:latest
-            publish: ${{ inputs.ci }}
+            publish: ${{ inputs.ci || github.event_name == 'schedule' }}
           - channel: prod
             image: quay.io/redhat-user-workloads/ocp-serverless-tenant/functions-func-cli-artifacts:latest
-            publish: ${{ inputs.prod }}
+            publish: ${{ inputs.prod || github.event_name == 'schedule' }}
     name: Publish ${{ matrix.channel }} release
     steps:
       - name: Checkout this repository
