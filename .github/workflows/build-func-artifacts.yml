@@ -55,7 +55,9 @@ jobs:
             --method GET \
             -H "Accept: application/vnd.github+json" \
             "repos/${{ github.repository }}/releases/tags/${RELEASE_TAG}" \
-            --jq '.id' 2>/dev/null || true)
+            --jq '.id' 2>/dev/null) || release_id=""
+          # Sanity check: release_id must be numeric
+          case "${release_id}" in ''|*[!0-9]*) release_id="" ;; esac
           if [ -n "$release_id" ]; then
             echo "Deleting existing release $release_id and tag"
             gh api --method DELETE "repos/${{ github.repository }}/releases/$release_id"
