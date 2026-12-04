@@ -73,4 +73,4 @@ jobs:
             --title "func CLI artifacts (CI)" \
             --notes "Automated build of [openshift/functions](https://github.com/openshift/functions) at \`${commit_sha}\` (ref: \`${{ inputs.ref || 'main' }}\`)." \
             --target "$GITHUB_SHA" \
-            artifacts/**
+            artifacts/*/*
