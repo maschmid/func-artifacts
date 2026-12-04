@@ -30,18 +30,20 @@ jobs:
             image: quay.io/redhat-user-workloads/ocp-serverless-tenant/functions-func-cli-artifacts:latest
             publish: ${{ inputs.prod }}
     name: Publish ${{ matrix.channel }} release
-    if: matrix.publish
     steps:
       - name: Checkout this repository
+        if: matrix.publish
         uses: actions/checkout@v4
 
       - name: Pull artifacts image
+        if: matrix.publish
         run: |
           docker pull "${{ matrix.image }}"
           docker image inspect "${{ matrix.image }}" \
             --format 'Digest: {{index .RepoDigests 0}}'
 
       - name: Extract artifacts
+        if: matrix.publish
         run: |
           container_id=$(docker create "${{ matrix.image }}")
           trap 'docker rm -f "$container_id"' EXIT
@@ -50,6 +52,7 @@ jobs:
           find artifacts -type f | sort
 
       - name: Delete existing ${{ matrix.channel }} release
+        if: matrix.publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -67,6 +70,7 @@ jobs:
           fi
 
       - name: Create ${{ matrix.channel }} release and upload artifacts
+        if: matrix.publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
